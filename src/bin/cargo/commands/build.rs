@@ -46,6 +46,10 @@ pub fn cli() -> Command {
 }
 
 pub fn exec(gctx: &mut GlobalContext, args: &ArgMatches) -> CliResult {
+    exec_impl(gctx, args, false)
+}
+
+pub(super) fn exec_impl(gctx: &mut GlobalContext, args: &ArgMatches, jit: bool) -> CliResult {
     let ws = args.workspace(gctx)?;
     let mut compile_opts =
         args.compile_options(gctx, UserIntent::Build, Some(&ws), ProfileChecking::Custom)?;
@@ -65,6 +69,10 @@ pub fn exec(gctx: &mut GlobalContext, args: &ArgMatches) -> CliResult {
             .fail_if_stable_opt("--artifact-dir", 6790)?;
     }
 
-    ops::compile(&ws, &compile_opts)?;
+    if jit {
+        ops::cargo_jit::compile(&ws, &compile_opts)?;
+    } else {
+        ops::compile(&ws, &compile_opts)?;
+    }
     Ok(())
 }

@@ -44,6 +44,10 @@ pub fn cli() -> Command {
 }
 
 pub fn exec(gctx: &mut GlobalContext, args: &ArgMatches) -> CliResult {
+    exec_impl(gctx, args, false)
+}
+
+pub(super) fn exec_impl(gctx: &mut GlobalContext, args: &ArgMatches, jit: bool) -> CliResult {
     let ws = args.workspace(gctx)?;
     // This is a legacy behavior that causes `cargo check` to pass `--test`.
     let test = matches!(
@@ -54,6 +58,10 @@ pub fn exec(gctx: &mut GlobalContext, args: &ArgMatches) -> CliResult {
     let compile_opts =
         args.compile_options(gctx, intent, Some(&ws), ProfileChecking::LegacyTestOnly)?;
 
-    ops::compile(&ws, &compile_opts)?;
+    if jit {
+        ops::cargo_jit::compile(&ws, &compile_opts)?;
+    } else {
+        ops::compile(&ws, &compile_opts)?;
+    }
     Ok(())
 }

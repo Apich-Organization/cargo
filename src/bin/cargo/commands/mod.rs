@@ -17,6 +17,7 @@ pub fn builtin() -> Vec<Command> {
         info::cli(),
         init::cli(),
         install::cli(),
+        jit::cli(),
         locate_project::cli(),
         login::cli(),
         logout::cli(),
@@ -63,6 +64,7 @@ pub fn builtin_exec(cmd: &str) -> Option<Exec> {
         "info" => info::exec,
         "init" => init::exec,
         "install" => install::exec,
+        "jit" => jit::exec,
         "locate-project" => locate_project::exec,
         "login" => login::exec,
         "logout" => logout::exec,
@@ -107,6 +109,7 @@ pub mod help;
 pub mod info;
 pub mod init;
 pub mod install;
+pub mod jit;
 pub mod locate_project;
 pub mod login;
 pub mod logout;

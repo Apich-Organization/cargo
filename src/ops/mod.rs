@@ -60,6 +60,7 @@ mod cargo_doc;
 mod cargo_fetch;
 mod cargo_fix;
 mod cargo_install;
+pub mod cargo_jit;
 mod cargo_metadata;
 mod cargo_new;
 mod cargo_package;

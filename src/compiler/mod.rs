@@ -146,6 +146,12 @@ pub trait Executor: Send + Sync + 'static {
         on_stderr_line: &mut dyn FnMut(&str) -> CargoResult<()>,
     ) -> CargoResult<()>;
 
+    /// Capture the command after applying build-script outputs without
+    /// deleting artifacts, publishing fingerprints or linking the target.
+    fn capture_only(&self, _runner: &BuildRunner<'_, '_>, _unit: &Unit) -> bool {
+        false
+    }
+
     /// Queried when queuing each unit of work. If it returns true, then the
     /// unit will always be rebuilt, independent of whether it needs to be.
     fn force_rebuild(&self, _unit: &Unit) -> bool {
@@ -231,6 +237,10 @@ fn compile<'gctx>(
         } else if unit.mode.is_doc_test() {
             // We run these targets later, so this is just a no-op for now.
             Job::new_fresh()
+        } else if exec.capture_only(build_runner, unit) {
+            let mut job = Job::new_fresh();
+            job.before(rustc(build_runner, unit, exec, true)?);
+            job
         } else {
             let force = exec.force_rebuild(unit) || force_rebuild;
             let mut job = fingerprint::prepare_target(build_runner, unit, force)?;
@@ -238,7 +248,7 @@ fn compile<'gctx>(
                 let work = if unit.mode.is_doc() || unit.mode.is_doc_scrape() {
                     rustdoc(build_runner, unit)?
                 } else {
-                    rustc(build_runner, unit, exec)?
+                    rustc(build_runner, unit, exec, false)?
                 };
                 work.then(link_targets(build_runner, unit, false)?)
             } else {
@@ -313,6 +323,7 @@ fn rustc(
     build_runner: &mut BuildRunner<'_, '_>,
     unit: &Unit,
     exec: &Arc<dyn Executor>,
+    capture_only: bool,
 ) -> CargoResult<Work> {
     let mut rustc = prepare_rustc(build_runner, unit)?;
 
@@ -402,7 +413,7 @@ fn rustc(
         // Artifacts are in a different location than typical units,
         // hence we must assure the crate- and target-dependent
         // directory is present.
-        if artifact.is_true() {
+        if !capture_only && artifact.is_true() {
             paths::create_dir_all(&root)?;
         }
 
@@ -428,6 +439,17 @@ fn rustc(
                 add_plugin_deps(&mut rustc, &script_outputs, &build_scripts, root_output)?;
             }
             add_custom_flags(&mut rustc, &script_outputs, script_metadatas)?;
+        }
+
+        if capture_only {
+            return exec.exec(
+                &rustc,
+                package_id,
+                &target,
+                mode,
+                &mut |_| Ok(()),
+                &mut |_| Ok(()),
+            );
         }
 
         for output in outputs.iter() {
